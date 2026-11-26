@@ -17,6 +17,7 @@ import dev.svmarvinthepa.statsviewer.modules.fishing.FishingModule;
 import dev.svmarvinthepa.statsviewer.modules.mining.MiningModule;
 import dev.svmarvinthepa.statsviewer.modules.farming.FarmingModule;
 import dev.svmarvinthepa.statsviewer.modules.woodcutting.WoodcuttingModule;
+import dev.svmarvinthepa.statsviewer.modules.enchanting.EnchantingModule;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -79,6 +80,7 @@ public class StatsViewerPlugin extends JavaPlugin {
         moduleManager.register(new MiningModule(this));
         moduleManager.register(new FarmingModule(this));
         moduleManager.register(new WoodcuttingModule(this));
+        moduleManager.register(new EnchantingModule(this));
 
         moduleManager.enableFromConfig(getConfig());
 
