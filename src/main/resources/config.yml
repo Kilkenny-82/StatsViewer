@@ -12,6 +12,7 @@ modules:
   farming: true
   woodcutting: true
   enchanting: true
+  brewing: true
 
 woodcutting:
   # A felled tree stays open this many seconds after the last log cut, leaf broken,

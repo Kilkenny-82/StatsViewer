@@ -43,11 +43,24 @@ public record EventConditions(
 
     public static EventConditions capture(Player player, Location where) {
         World world = where.getWorld() != null ? where.getWorld() : player.getWorld();
+        return capture(world, where, gamemodeOf(player));
+    }
 
-        // Same source as the existing modules, so a custom (plugin) gamemode is honoured.
+    /**
+     * For activities without a (known) player, such as automation. {@code gamemode}
+     * may be null; the location must have a world.
+     */
+    public static EventConditions capture(Location where, String gamemode) {
+        return capture(where.getWorld(), where, gamemode);
+    }
+
+    /** Same source as the existing modules, so a custom (plugin) gamemode is honoured. */
+    public static String gamemodeOf(Player player) {
         StatsContext ctx = StatsContextManager.get(player);
-        String gamemode = ctx != null ? ctx.getGameModeName() : player.getGameMode().name();
+        return ctx != null ? ctx.getGameModeName() : player.getGameMode().name();
+    }
 
+    private static EventConditions capture(World world, Location where, String gamemode) {
         String biome = world.getBlockAt(where).getBiome().name().toLowerCase(Locale.ROOT);
 
         boolean hasSkyCycle = world.getEnvironment() == World.Environment.NORMAL;
