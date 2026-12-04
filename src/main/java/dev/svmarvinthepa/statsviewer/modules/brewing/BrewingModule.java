@@ -37,7 +37,8 @@ public class BrewingModule implements StatsModule {
             return;
         }
 
-        listener = new BrewingListener(repository);
+        listener = new BrewingListener(repository,
+                plugin.getConfig().getBoolean("brewing.require-player", true));
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
 
         DebugLogger.info("BrewingModule enabled");

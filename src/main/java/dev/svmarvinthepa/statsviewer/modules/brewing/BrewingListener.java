@@ -53,10 +53,16 @@ public class BrewingListener implements Listener {
     private static final int BOTTLE_SLOTS = 3;
 
     private final BrewingRepository repository;
+    private final boolean requirePlayer;
     private final BrewResponsibility<StandKey> responsibility = new BrewResponsibility<>();
 
-    public BrewingListener(BrewingRepository repository) {
+    /**
+     * @param requirePlayer when true, a cycle that cannot be linked to a player (hopper,
+     *                      unknown, started before a restart) is not registered
+     */
+    public BrewingListener(BrewingRepository repository, boolean requirePlayer) {
         this.repository = repository;
+        this.requirePlayer = requirePlayer;
     }
 
     private record StandKey(UUID world, int x, int y, int z) {
@@ -192,6 +198,7 @@ public class BrewingListener implements Listener {
             }
 
             Actor actor = responsibility.finished(StandKey.of(block));
+            if (actor == null && requirePlayer) return;
 
             Location where = block.getLocation();
             EventConditions conditions = EventConditions.capture(where, actor != null ? actor.gamemode() : null);

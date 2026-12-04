@@ -15,6 +15,7 @@ modules:
   brewing: true
   cooking: true
   trading: true
+  client_info: true
 
 woodcutting:
   # A felled tree stays open this many seconds after the last log cut, leaf broken,
@@ -35,12 +36,32 @@ fishing:
     treasure: []
     junk: []
 
+brewing:
+  # Only register a brew cycle when a player can be linked to it. Cycles started by
+  # a hopper or redstone, or that were already running before a restart, are skipped.
+  # Set to false to also register those, without a player.
+  require-player: true
+
+cooking:
+  # Same as brewing.require-player, for furnaces, smokers, blast furnaces and campfires.
+  require-player: true
+
 farming:
   # Also register breeding, shearing and milking.
   livestock: true
   # Also register crops that are broken before they are fully grown (age / max_age
   # hold the growth stage). Set to false to count only full-grown crops.
   include-immature: true
+
+client_info:
+  # The brand and plugin channels of a client arrive a moment after joining. The state
+  # of the client is written this many ticks after the join (20 ticks = 1 second).
+  login-delay-ticks: 100
+  # Words that flag a player when they occur in the client brand or a plugin channel
+  # (case-insensitive 'contains'), e.g. ["meteor", "wurst"]. Flagged sessions and
+  # components get flagged = 1. A client reports what it wants, so this is a hint,
+  # not proof.
+  flag-patterns: []
 
 database:
   type: sqlite

@@ -36,7 +36,8 @@ public class CookingModule implements StatsModule {
             return;
         }
 
-        listener = new CookingListener(repository);
+        listener = new CookingListener(repository,
+                plugin.getConfig().getBoolean("cooking.require-player", true));
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
 
         DebugLogger.info("CookingModule enabled");

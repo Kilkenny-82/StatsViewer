@@ -47,10 +47,16 @@ public class CookingListener implements Listener {
     private static final int FURNACE_INPUT_SLOT = 0;
 
     private final CookingRepository repository;
+    private final boolean requirePlayer;
     private final CookingTracker<StandKey> tracker = new CookingTracker<>();
 
-    public CookingListener(CookingRepository repository) {
+    /**
+     * @param requirePlayer when true, a cook that cannot be linked to a player (hopper,
+     *                      unknown, started before a restart) is not registered
+     */
+    public CookingListener(CookingRepository repository, boolean requirePlayer) {
         this.repository = repository;
+        this.requirePlayer = requirePlayer;
     }
 
     private record StandKey(UUID world, int x, int y, int z) {
@@ -214,6 +220,8 @@ public class CookingListener implements Listener {
                 actor = tracker.inputOwner(key, input, now);
                 fuel = tracker.fuelOf(key);
             }
+
+            if (actor == null && requirePlayer) return;
 
             CookingRecipe<?> recipe = event.getRecipe();
             Integer cookTime = recipe != null ? recipe.getCookingTime() : null;
