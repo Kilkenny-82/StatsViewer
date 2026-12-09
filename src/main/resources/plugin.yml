@@ -1,5 +1,19 @@
 name: StatsViewer
 main: dev.svmarvinthepa.statsviewer.core.StatsViewerPlugin
-version: 1.6.0
+version: 1.7.0
 api-version: 26.2
 author: Kilkenny-82
+
+commands:
+  wrapped:
+    description: Je jaaroverzicht als boek of webpagina
+    usage: /wrapped [book|web|server|serverweb] [jaar]
+    permission: statsviewer.wrapped
+
+permissions:
+  statsviewer.wrapped:
+    description: Je eigen Wrapped opvragen
+    default: true
+  statsviewer.wrapped.admin:
+    description: Wrapped genereren en vroeg bekijken
+    default: op

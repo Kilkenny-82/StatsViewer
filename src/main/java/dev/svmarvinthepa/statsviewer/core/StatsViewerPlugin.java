@@ -22,6 +22,7 @@ import dev.svmarvinthepa.statsviewer.modules.brewing.BrewingModule;
 import dev.svmarvinthepa.statsviewer.modules.cooking.CookingModule;
 import dev.svmarvinthepa.statsviewer.modules.trading.TradingModule;
 import dev.svmarvinthepa.statsviewer.modules.clientinfo.ClientInfoModule;
+import dev.svmarvinthepa.statsviewer.modules.wrapped.WrappedModule;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -89,6 +90,7 @@ public class StatsViewerPlugin extends JavaPlugin {
         moduleManager.register(new CookingModule(this));
         moduleManager.register(new TradingModule(this));
         moduleManager.register(new ClientInfoModule(this));
+        moduleManager.register(new WrappedModule(this));
 
         moduleManager.enableFromConfig(getConfig());
 

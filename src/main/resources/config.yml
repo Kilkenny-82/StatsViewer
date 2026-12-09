@@ -16,6 +16,7 @@ modules:
   cooking: true
   trading: true
   client_info: true
+  wrapped: true
 
 woodcutting:
   # A felled tree stays open this many seconds after the last log cut, leaf broken,
@@ -65,3 +66,19 @@ client_info:
 
 database:
   type: sqlite
+
+wrapped:
+  # Year to review. 0 = the current year.
+  year: 0
+  # From this date (MM-dd) players can request the current year; admins always can.
+  available-from: "12-01"
+  # Results are cached this long, so many players asking at once load the database once.
+  cache-minutes: 10
+  web:
+    # Built-in web server that serves only the secret per-player links. Leave it off when you
+    # serve plugins/StatsViewer/wrapped/ with your own web server. Use a reverse proxy for HTTPS.
+    enabled: false
+    bind: "0.0.0.0"
+    port: 8765
+    # Base of the link given to players, e.g. https://wrapped.example.com (empty = no link).
+    public-url: ""
