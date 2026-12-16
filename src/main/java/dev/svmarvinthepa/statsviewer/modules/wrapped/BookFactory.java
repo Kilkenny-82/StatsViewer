@@ -48,7 +48,7 @@ public final class BookFactory {
      * @param title  at most 32 characters, as the game allows
      * @param author shown under the title
      */
-    public static ItemStack create(String title, String author, List<Slide> slides) {
+    public static ItemStack create(String title, String author, List<Slide> slides, Lang lang) {
         ItemStack book = new ItemStack(Material.WRITTEN_BOOK);
         BookMeta meta = (BookMeta) book.getItemMeta();
 
@@ -58,7 +58,7 @@ public final class BookFactory {
 
         List<Component> pages = new ArrayList<>();
         for (Slide slide : slides) {
-            pages.addAll(pagesOf(slide));
+            pages.addAll(pagesOf(slide, lang));
             if (pages.size() >= MAX_PAGES) break;
         }
         meta.addPages(pages.subList(0, Math.min(MAX_PAGES, pages.size())).toArray(new Component[0]));
@@ -67,11 +67,11 @@ public final class BookFactory {
         return book;
     }
 
-    private static List<Component> pagesOf(Slide slide) {
+    private static List<Component> pagesOf(Slide slide, Lang lang) {
         NamedTextColor colour = COLOURS.getOrDefault(slide.theme(), NamedTextColor.DARK_GRAY);
         List<Component> pages = new ArrayList<>();
 
-        Component first = Component.text(slide.kicker().toUpperCase(), NamedTextColor.DARK_GRAY)
+        Component first = Component.text(slide.kicker().toUpperCase(java.util.Locale.ROOT), NamedTextColor.DARK_GRAY)
                 .append(Component.newline()).append(Component.newline())
                 .append(Component.text(slide.big(), colour, TextDecoration.BOLD));
 
@@ -89,7 +89,7 @@ public final class BookFactory {
 
         // Remaining lines continue on extra pages.
         for (int from = ROWS_PER_PAGE; from < rows.size(); from += 6) {
-            Component more = Component.text(slide.kicker().toUpperCase() + " (vervolg)", NamedTextColor.DARK_GRAY)
+            Component more = Component.text(slide.kicker().toUpperCase(java.util.Locale.ROOT) + " (" + lang.get("book.continued") + ")", NamedTextColor.DARK_GRAY)
                     .append(Component.newline());
             for (int i = from; i < Math.min(from + 6, rows.size()); i++) {
                 more = more.append(Component.newline()).append(row(rows.get(i)));

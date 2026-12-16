@@ -39,7 +39,7 @@ public final class HtmlRenderer {
 
     private HtmlRenderer() {}
 
-    public static String render(String pageTitle, List<Slide> slides) {
+    public static String render(String pageTitle, List<Slide> slides, Lang lang) {
         StringBuilder body = new StringBuilder();
         StringBuilder dots = new StringBuilder();
 
@@ -84,7 +84,7 @@ public final class HtmlRenderer {
             }
 
             if (index == 0) {
-                body.append("<div class=\"hint\" style=\"--i:4\">Scroll of gebruik de pijltjestoetsen ↓</div>\n");
+                body.append("<div class=\"hint\" style=\"--i:4\">").append(esc(lang.get("web.hint"))).append(" ↓</div>\n");
             }
             body.append("</div>\n</section>\n");
 
@@ -94,6 +94,8 @@ public final class HtmlRenderer {
         }
 
         return TEMPLATE
+                .replace("{{LANG}}", esc(lang.code()))
+                .replace("{{SEP}}", lang.get("fmt.thousands"))
                 .replace("{{TITLE}}", esc(pageTitle))
                 .replace("{{BODY}}", body)
                 .replace("{{DOTS}}", dots);
@@ -118,7 +120,7 @@ public final class HtmlRenderer {
 
     private static final String TEMPLATE = """
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="{{LANG}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -196,7 +198,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neu
   var bar = document.getElementById('bar');
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  function format(n) { return String(Math.round(n)).replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.'); }
+  function format(n) { return String(Math.round(n)).replace(/\\B(?=(\\d{3})+(?!\\d))/g, '{{SEP}}'); }
 
   function count(el) {
     var target = parseInt(el.getAttribute('data-count'), 10);

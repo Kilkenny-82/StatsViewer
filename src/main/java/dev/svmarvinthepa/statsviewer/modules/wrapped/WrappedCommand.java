@@ -37,50 +37,79 @@ public class WrappedCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        Locale clientLocale = sender instanceof Player p ? p.locale() : null;
+        boolean admin = sender.hasPermission(ADMIN);
+
         String sub = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "book";
-        Integer yearArg = args.length > 1 ? parseYear(args[1]) : null;
-        if (args.length > 1 && yearArg == null) {
-            msg(sender, "Ongeldig jaar: " + args[1], NamedTextColor.RED);
+
+        // After the subcommand: a year (4 digits) and/or a language code, in any order.
+        Integer yearArg = null;
+        String languageArg = null;
+        for (int i = 1; i < args.length; i++) {
+            Integer y = parseYear(args[i]);
+            if (y != null) yearArg = y;
+            else if (service.isLanguage(args[i])) languageArg = args[i].toLowerCase(Locale.ROOT);
+            else {
+                msg(sender, service.lang(service.resolveLanguage(null, clientLocale)).get("msg.invalid_argument", args[i]),
+                        NamedTextColor.RED);
+                return true;
+            }
+        }
+        // "/wrapped en" is a language, not a subcommand
+        if (service.isLanguage(sub) && !List.of("book", "web", "server", "serverweb", "generate", "reload").contains(sub)) {
+            languageArg = sub;
+            sub = "book";
+        }
+
+        String language = service.resolveLanguage(languageArg, clientLocale);
+        Lang lang = service.lang(language);
+        int year = yearArg != null ? yearArg : defaultYear();
+
+        if (sub.equals("reload")) {
+            if (!admin) {
+                msg(sender, lang.get("msg.admin_only"), NamedTextColor.RED);
+                return true;
+            }
+            service.reloadLanguages();
+            msg(sender, lang.get("msg.reloaded"), NamedTextColor.GREEN);
             return true;
         }
-        int year = yearArg != null ? yearArg : defaultYear();
-        boolean admin = sender.hasPermission(ADMIN);
 
         if (sub.equals("generate")) {
             if (!admin) {
-                msg(sender, "Dit mag alleen een beheerder.", NamedTextColor.RED);
+                msg(sender, lang.get("msg.admin_only"), NamedTextColor.RED);
                 return true;
             }
-            msg(sender, "Wrapped " + year + " wordt gemaakt...", NamedTextColor.GRAY);
+            msg(sender, lang.get("msg.generating", year), NamedTextColor.GRAY);
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
                 try {
                     int n = service.writeAll(year);
-                    msg(sender, n + " pagina's geschreven naar plugins/StatsViewer/wrapped/", NamedTextColor.GREEN);
+                    msg(sender, lang.get("msg.generated", n), NamedTextColor.GREEN);
                 } catch (Exception e) {
                     DebugLogger.error("Wrapped generate failed", e);
-                    msg(sender, "Maken mislukt, zie de console.", NamedTextColor.RED);
+                    msg(sender, lang.get("msg.generate_failed"), NamedTextColor.RED);
                 }
             });
             return true;
         }
 
         if (!List.of("book", "web", "server", "serverweb").contains(sub)) {
-            msg(sender, "Gebruik: /wrapped [book|web|server|serverweb] [jaar]", NamedTextColor.YELLOW);
+            msg(sender, lang.get("msg.usage", String.join(", ", service.availableLanguages())), NamedTextColor.YELLOW);
             return true;
         }
 
         if (!(sender instanceof Player player)) {
-            msg(sender, "Dit commando is voor spelers.", NamedTextColor.RED);
+            msg(sender, lang.get("msg.players_only"), NamedTextColor.RED);
             return true;
         }
 
         if (!admin && !available(year)) {
-            msg(sender, "Wrapped " + year + " is nog niet beschikbaar, kom terug vanaf "
-                    + plugin.getConfig().getString("wrapped.available-from", "12-01") + ".", NamedTextColor.YELLOW);
+            msg(sender, lang.get("msg.not_yet", year, plugin.getConfig().getString("wrapped.available-from", "12-01")),
+                    NamedTextColor.YELLOW);
             return true;
         }
 
-        msg(sender, "Je Wrapped wordt samengesteld...", NamedTextColor.GRAY);
+        msg(sender, lang.get("msg.building"), NamedTextColor.GRAY);
         String uuid = player.getUniqueId().toString();
         boolean server = sub.startsWith("server");
         boolean web = sub.equals("web") || sub.equals("serverweb");
@@ -88,45 +117,42 @@ public class WrappedCommand implements CommandExecutor, TabCompleter {
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
                 if (web) {
-                    String token = service.writePage(year, server ? WrappedRepository.SERVER_OWNER : uuid);
-                    String link = service.linkFor(token);
-                    Bukkit.getScheduler().runTask(plugin, () -> sendLink(player, link));
+                    String token = service.writePage(year, server ? WrappedRepository.SERVER_OWNER : uuid, language);
+                    String link = service.linkFor(token, language);
+                    Bukkit.getScheduler().runTask(plugin, () -> sendLink(player, link, lang));
                     return;
                 }
 
-                List<Slide> slides = server ? service.serverSlides(year) : service.playerSlides(year, uuid);
+                List<Slide> slides = server ? service.serverSlides(year, language) : service.playerSlides(year, uuid, language);
                 if (slides.size() <= 2 && !server) {
-                    msg(player, "Er is (nog) te weinig data voor " + year + " om een Wrapped te maken.", NamedTextColor.YELLOW);
+                    msg(player, lang.get("msg.too_little", year), NamedTextColor.YELLOW);
                     return;
                 }
-                String title = (server ? "Server Wrapped " : "Wrapped ") + year;
+                String title = lang.get(server ? "book.title.server" : "book.title.player", year);
                 // Items must be created and given on the main thread.
-                Bukkit.getScheduler().runTask(plugin, () -> give(player, BookFactory.create(title, "StatsViewer", slides)));
+                Bukkit.getScheduler().runTask(plugin, () -> give(player, BookFactory.create(title, "StatsViewer", slides, lang), lang));
             } catch (Exception e) {
                 DebugLogger.error("Wrapped failed", e);
-                msg(player, "Er ging iets mis bij het maken van je Wrapped.", NamedTextColor.RED);
+                msg(player, lang.get("msg.error"), NamedTextColor.RED);
             }
         });
         return true;
     }
 
-    private void give(Player player, ItemStack book) {
+    private void give(Player player, ItemStack book, Lang lang) {
         var leftover = player.getInventory().addItem(book);
         leftover.values().forEach(i -> player.getWorld().dropItem(player.getLocation(), i));
-        msg(player, leftover.isEmpty() ? "Je Wrapped-boek zit in je inventory." : "Inventory vol: je boek ligt op de grond.",
-                NamedTextColor.GREEN);
+        msg(player, lang.get(leftover.isEmpty() ? "msg.book_given" : "msg.book_dropped"), NamedTextColor.GREEN);
     }
 
-    private void sendLink(Player player, String link) {
+    private void sendLink(Player player, String link, Lang lang) {
         if (link == null) {
-            player.sendMessage(Component.text("De webpagina is gemaakt, maar de beheerder heeft nog geen "
-                    + "wrapped.web.public-url ingesteld.", NamedTextColor.YELLOW));
+            player.sendMessage(Component.text(lang.get("msg.no_public_url"), NamedTextColor.YELLOW));
             return;
         }
-        player.sendMessage(Component.text("Jouw Wrapped: ", NamedTextColor.GREEN)
-                .append(Component.text(link, NamedTextColor.AQUA)
-                        .clickEvent(ClickEvent.openUrl(link))));
-        player.sendMessage(Component.text("Deel de link alleen met wie hem mag zien.", NamedTextColor.GRAY));
+        player.sendMessage(Component.text(lang.get("msg.link"), NamedTextColor.GREEN)
+                .append(Component.text(link, NamedTextColor.AQUA).clickEvent(ClickEvent.openUrl(link))));
+        player.sendMessage(Component.text(lang.get("msg.link_warning"), NamedTextColor.GRAY));
     }
 
     private void msg(CommandSender to, String text, NamedTextColor colour) {
@@ -161,10 +187,13 @@ public class WrappedCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length != 1) return List.of();
-        List<String> options = new ArrayList<>(List.of("book", "web", "server", "serverweb"));
-        if (sender.hasPermission(ADMIN)) options.add("generate");
-        String prefix = args[0].toLowerCase(Locale.ROOT);
+        String prefix = args[args.length - 1].toLowerCase(Locale.ROOT);
+        List<String> options = new ArrayList<>();
+        if (args.length == 1) {
+            options.addAll(List.of("book", "web", "server", "serverweb"));
+            if (sender.hasPermission(ADMIN)) options.addAll(List.of("generate", "reload"));
+        }
+        options.addAll(service.availableLanguages());
         return options.stream().filter(o -> o.startsWith(prefix)).toList();
     }
 }

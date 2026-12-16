@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  */
 public class WebServer {
 
-    private static final Pattern PATH = Pattern.compile("^/([a-z0-9]{10,40})\\.html$");
+    private static final Pattern PATH = Pattern.compile("^/([a-z0-9]{10,40}-[a-z]{2,8})\\.html$");
 
     private final File directory;
     private HttpServer server;
