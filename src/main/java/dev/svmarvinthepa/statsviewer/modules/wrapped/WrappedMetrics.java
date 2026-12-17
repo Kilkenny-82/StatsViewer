@@ -60,4 +60,16 @@ public final class WrappedMetrics {
     public static final String CLIENT_PLATFORM = "client_platform";
     public static final String CLIENT_VERSION = "client_version";
     public static final String CLIENT_MODS = "client_mods";
+
+    // plugin statistics (keys are "plugin|gametype|..." joined with a bar)
+    public static final String PS_RACE_RUNS = "ps_race_runs";         // plugin|gametype|track
+    public static final String PS_RACE_FINISHED = "ps_race_finished"; // plugin|gametype|track
+    public static final String PS_RACE_BEST = "ps_race_best";         // plugin|gametype|track, best time in ms
+    public static final String PS_MATCHES = "ps_matches";             // plugin|gametype
+    public static final String PS_WINS = "ps_wins";                   // plugin|gametype
+    public static final String PS_LOSSES = "ps_losses";               // plugin|gametype
+    public static final String PS_ARENA = "ps_arena";                 // plugin|gametype|arena, games
+    public static final String PS_VALUE_SUM = "ps_value_sum";         // plugin|gametype|stat
+    public static final String PS_VALUE_MAX = "ps_value_max";         // plugin|gametype|stat
+    public static final String PS_VALUE_MIN = "ps_value_min";         // plugin|gametype|stat
 }

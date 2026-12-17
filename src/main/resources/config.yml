@@ -17,6 +17,7 @@ modules:
   trading: true
   client_info: true
   wrapped: true
+  plugin_stats: true
 
 woodcutting:
   # A felled tree stays open this many seconds after the last log cut, leaf broken,
@@ -68,6 +69,9 @@ database:
   type: sqlite
 
 wrapped:
+  # Language when the player's client language is not available (nl, en, or a file you add in lang/).
+  # A player gets his client language by default; /wrapped book en overrides it.
+  language: "nl"
   # Year to review. 0 = the current year.
   year: 0
   # From this date (MM-dd) players can request the current year; admins always can.

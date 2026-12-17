@@ -38,6 +38,7 @@ public final class BookFactory {
             Map.entry("cook", NamedTextColor.GOLD),
             Map.entry("trade", NamedTextColor.DARK_GREEN),
             Map.entry("client", NamedTextColor.DARK_BLUE),
+            Map.entry("plugin", NamedTextColor.DARK_AQUA),
             Map.entry("persona", NamedTextColor.GOLD),
             Map.entry("outro", NamedTextColor.DARK_AQUA)
     );

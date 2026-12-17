@@ -31,6 +31,7 @@ public final class HtmlRenderer {
             Map.entry("cook", new String[]{"#b45309", "#7c2d12", "#ffffff"}),
             Map.entry("trade", new String[]{"#047857", "#064e3b", "#ffffff"}),
             Map.entry("client", new String[]{"#4338ca", "#1e1b4b", "#ffffff"}),
+            Map.entry("plugin", new String[]{"#0d9488", "#312e81", "#ffffff"}),
             Map.entry("persona", new String[]{"#fde047", "#f97316", "#1c1203"}),
             Map.entry("outro", new String[]{"#0f766e", "#134e4a", "#ffffff"})
     );

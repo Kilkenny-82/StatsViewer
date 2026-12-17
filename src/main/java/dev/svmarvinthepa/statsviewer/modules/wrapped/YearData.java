@@ -22,6 +22,14 @@ public final class YearData {
     public record Top(String key, long value) {}
 
     /** A player with a total. */
+    /** How a plugin stat is shown: aggregate (SUM, MAX, MIN), unit text and labels per language. */
+    public record StatMeta(String aggregate, String unit, Map<String, String> labels) {
+        public String label(String language) {
+            String text = labels.get(language);
+            return text != null ? text : labels.get("en");
+        }
+    }
+
     public record Ranked(String uuid, String name, long value) {}
 
     private final int year;
@@ -30,6 +38,25 @@ public final class YearData {
 
     public YearData(int year) {
         this.year = year;
+    }
+
+    private final Map<String, StatMeta> statMeta = new java.util.HashMap<>();
+
+    /** Registered meta of a plugin stat, or null. */
+    public StatMeta statMeta(String plugin, String key) {
+        return statMeta.get(plugin + "|" + key);
+    }
+
+    public void putStatMeta(String plugin, String key, String aggregate, String unit, String labels) {
+        Map<String, String> map = new java.util.HashMap<>();
+        if (labels != null) {
+            for (String line : labels.split("\\n")) {
+                int eq = line.indexOf('=');
+                if (eq > 0) map.put(line.substring(0, eq).strip().toLowerCase(), line.substring(eq + 1).strip());
+            }
+        }
+        statMeta.put(plugin + "|" + key, new StatMeta(aggregate == null ? "SUM" : aggregate,
+                unit == null ? "" : unit, map));
     }
 
     public int year() {

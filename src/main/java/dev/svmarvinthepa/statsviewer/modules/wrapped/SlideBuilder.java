@@ -6,7 +6,10 @@ import dev.svmarvinthepa.statsviewer.modules.wrapped.YearData.Top;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static dev.svmarvinthepa.statsviewer.modules.wrapped.WrappedMetrics.*;
 
@@ -36,6 +39,7 @@ public final class SlideBuilder {
 
         add(slides, b.intro(uuid));
         add(slides, b.playtime(uuid));
+        add(slides, b.gametypes(uuid));
         add(slides, b.travel(uuid));
         add(slides, b.mobs(uuid));
         add(slides, b.pvp(uuid));
@@ -48,6 +52,7 @@ public final class SlideBuilder {
         add(slides, b.brewing(uuid));
         add(slides, b.cooking(uuid));
         add(slides, b.trading(uuid));
+        for (Slide plugin : b.pluginSlides(uuid)) add(slides, plugin);
         add(slides, b.client(uuid));
         add(slides, b.persona(uuid));
         add(slides, b.outro());
@@ -461,6 +466,7 @@ public final class SlideBuilder {
         board(slides, COOK_OUTPUT, "cook", "🍳", t("s.best_cook"), false);
         board(slides, TRADE_PROFESSION, "trade", "💎", t("s.most_trades"), false);
 
+        pluginServer(slides);
         records(slides);
         favourites(slides);
 
@@ -559,6 +565,260 @@ public final class SlideBuilder {
         List<Top> top = d.serverTop(metric, 1);
         if (!top.isEmpty()) rows.add(new Row(label, f.pretty(top.get(0).key())));
     }
+
+    // ----------------------------------------------------------------------------------
+    // Game types and statistics of other plugins (PluginStatsAPI)
+    // ----------------------------------------------------------------------------------
+
+    private static final int MAX_PLUGIN_SLIDES = 5;
+
+    private static String[] parts(String key) {
+        return key.split("\\|", -1);
+    }
+
+    private static String part(String key, int index) {
+        String[] p = parts(key);
+        return index < p.length ? p[index] : "unknown";
+    }
+
+    /** Time per game mode, when a player used more than one. */
+    private Slide gametypes(String u) {
+        List<Top> modes = d.top(PLAY_GAMEMODE, u, 5);
+        if (modes.size() < 2) return null;
+
+        List<Row> rows = new ArrayList<>();
+        for (Top m : modes) {
+            rows.add(new Row(f.pretty(m.key()), f.duration(m.value()), (double) m.value() / modes.get(0).value()));
+        }
+        return Slide.text("plugin", "🎮", t("gametypes.kicker"), f.pretty(modes.get(0).key()),
+                t("gametypes.caption"), rows);
+    }
+
+    /** The plugins a player has statistics for, the most active first. */
+    private List<String> pluginsOf(String u) {
+        Map<String, Long> activity = new HashMap<>();
+        for (String metric : List.of(PS_MATCHES, PS_RACE_RUNS)) {
+            d.of(metric, u).forEach((key, value) -> activity.merge(part(key, 0), value, Long::sum));
+        }
+        for (String metric : List.of(PS_VALUE_SUM, PS_VALUE_MAX, PS_VALUE_MIN)) {
+            d.of(metric, u).forEach((key, value) -> activity.merge(part(key, 0), 1L, Long::sum));
+        }
+        return activity.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .limit(MAX_PLUGIN_SLIDES)
+                .map(Map.Entry::getKey)
+                .toList();
+    }
+
+    private List<Slide> pluginSlides(String u) {
+        List<Slide> slides = new ArrayList<>();
+        for (String plugin : pluginsOf(u)) add(slides, pluginSlide(u, plugin));
+        return slides;
+    }
+
+    /** Sum of a metric over all keys that belong to one plugin. */
+    private long sumPlugin(String metric, String u, String plugin) {
+        long sum = 0;
+        for (Map.Entry<String, Long> e : d.of(metric, u).entrySet()) {
+            if (part(e.getKey(), 0).equals(plugin)) sum += e.getValue();
+        }
+        return sum;
+    }
+
+    /** Values of a metric of one plugin, combined per part {@code index} of the key. */
+    private Map<String, Long> groupPlugin(String metric, String u, String plugin, int index) {
+        Map<String, Long> grouped = new LinkedHashMap<>();
+        for (Map.Entry<String, Long> e : d.of(metric, u).entrySet()) {
+            if (part(e.getKey(), 0).equals(plugin)) grouped.merge(part(e.getKey(), index), e.getValue(), Long::sum);
+        }
+        return grouped;
+    }
+
+    private static String plainName(String plugin) {
+        return plugin.replace('_', ' ');
+    }
+
+    private Slide pluginSlide(String u, String plugin) {
+        long games = sumPlugin(PS_MATCHES, u, plugin);
+        long wins = sumPlugin(PS_WINS, u, plugin);
+        long losses = sumPlugin(PS_LOSSES, u, plugin);
+        long runs = sumPlugin(PS_RACE_RUNS, u, plugin);
+        long finished = sumPlugin(PS_RACE_FINISHED, u, plugin);
+
+        List<Row> rows = new ArrayList<>();
+
+        if (games > 0) {
+            String rate = games > 0 ? " (" + Math.round(100.0 * wins / games) + "%)" : "";
+            rows.add(new Row(t("plugin.wins"), f.number(wins) + rate));
+            if (losses > 0) rows.add(new Row(t("plugin.losses"), f.number(losses)));
+
+            Map<String, Long> byType = groupPlugin(PS_MATCHES, u, plugin, 1);
+            if (byType.size() > 1) {
+                List<Map.Entry<String, Long>> sorted = byType.entrySet().stream()
+                        .sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(3).toList();
+                for (Map.Entry<String, Long> e : sorted) {
+                    rows.add(new Row(f.pretty(e.getKey()), f.number(e.getValue()),
+                            (double) e.getValue() / sorted.get(0).getValue()));
+                }
+            }
+
+            Map<String, Long> arenas = groupPlugin(PS_ARENA, u, plugin, 2);
+            if (arenas.size() > 1) {
+                arenas.entrySet().stream().max(Map.Entry.comparingByValue())
+                        .ifPresent(e -> rows.add(new Row(t("plugin.favourite_arena"), f.pretty(e.getKey()))));
+            }
+        }
+
+        if (runs > 0) {
+            rows.add(new Row(t("plugin.runs"), f.number(runs) + (finished > 0 ? " / " + f.number(finished) + " " + t("plugin.finished") : "")));
+
+            // The three most driven tracks with their best time.
+            Map<String, Long> perTrack = new LinkedHashMap<>();
+            Map<String, Long> best = new HashMap<>();
+            for (Map.Entry<String, Long> e : d.of(PS_RACE_RUNS, u).entrySet()) {
+                if (part(e.getKey(), 0).equals(plugin)) perTrack.merge(part(e.getKey(), 2) + "\u0000" + part(e.getKey(), 1), e.getValue(), Long::sum);
+            }
+            for (Map.Entry<String, Long> e : d.of(PS_RACE_BEST, u).entrySet()) {
+                if (part(e.getKey(), 0).equals(plugin)) {
+                    best.merge(part(e.getKey(), 2) + "\u0000" + part(e.getKey(), 1), e.getValue(), Math::min);
+                }
+            }
+            perTrack.entrySet().stream()
+                    .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                    .limit(3)
+                    .forEach(e -> {
+                        String track = e.getKey().split("\u0000", -1)[0];
+                        Long time = best.get(e.getKey());
+                        rows.add(new Row(f.pretty(track), time != null ? f.raceTime(time) : f.number(e.getValue()) + "x"));
+                    });
+        }
+
+        // Loose numbers: summed, best (max) and fastest (min) per stat over all game types.
+        addValueRows(rows, u, plugin, PS_VALUE_SUM, "SUM");
+        addValueRows(rows, u, plugin, PS_VALUE_MAX, "MAX");
+        addValueRows(rows, u, plugin, PS_VALUE_MIN, "MIN");
+
+        // Place among the players of this plugin.
+        if (games > 0) {
+            int of = 0, rank = 1;
+            for (String other : d.players(PS_MATCHES)) {
+                long theirs = sumPlugin(PS_MATCHES, other, plugin);
+                if (theirs <= 0) continue;
+                of++;
+                if (theirs > games) rank++;
+            }
+            if (of >= 2) rows.add(new Row(t("plugin.rank", plainName(plugin)), f.rank(rank, of)));
+        }
+
+        if (rows.isEmpty()) return null;
+        List<Row> shown = new ArrayList<>(rows.subList(0, Math.min(8, rows.size())));
+
+        if (games > 0) {
+            return num("plugin", "🎮", plainName(plugin), games, "", t("plugin.games_caption"), shown);
+        }
+        if (runs > 0) {
+            return num("plugin", "🏁", plainName(plugin), runs, "", t("plugin.runs_caption"), shown);
+        }
+        Row first = shown.get(0);
+        return Slide.text("plugin", "🎮", plainName(plugin), first.value(), first.label(), shown.subList(1, shown.size()));
+    }
+
+    private void addValueRows(List<Row> rows, String u, String plugin, String metric, String aggregate) {
+        Map<String, Long> perStat = new LinkedHashMap<>();
+        for (Map.Entry<String, Long> e : d.of(metric, u).entrySet()) {
+            if (!part(e.getKey(), 0).equals(plugin)) continue;
+            perStat.merge(part(e.getKey(), 2), e.getValue(),
+                    aggregate.equals("MIN") ? Math::min : aggregate.equals("MAX") ? Math::max : Long::sum);
+        }
+        perStat.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                .limit(3)
+                .forEach(e -> rows.add(new Row(statLabel(plugin, e.getKey()), statValue(plugin, e.getKey(), e.getValue()))));
+    }
+
+    private String statLabel(String plugin, String key) {
+        YearData.StatMeta meta = d.statMeta(plugin, key);
+        String label = meta == null ? null : meta.label(f.lang().code());
+        return label != null && !label.isBlank() ? label : f.pretty(key);
+    }
+
+    private String statValue(String plugin, String key, long value) {
+        YearData.StatMeta meta = d.statMeta(plugin, key);
+        String unit = meta == null ? "" : meta.unit();
+        if ("ms".equals(unit)) return f.raceTime(value);
+        return f.number(value) + (unit.isBlank() ? "" : " " + unit);
+    }
+
+    /** Server: which games are played most, who wins most and the fastest times. */
+    private void pluginServer(List<Slide> slides) {
+        // popularity: games + runs per plugin over all players
+        Map<String, Long> popularity = new HashMap<>();
+        Map<String, Map<String, Long>> winsByPlugin = new HashMap<>();
+        for (String u : d.players(PS_MATCHES)) {
+            d.of(PS_MATCHES, u).forEach((k, v) -> popularity.merge(part(k, 0), v, Long::sum));
+            d.of(PS_WINS, u).forEach((k, v) -> winsByPlugin.computeIfAbsent(part(k, 0), x -> new HashMap<>()).merge(u, v, Long::sum));
+        }
+        for (String u : d.players(PS_RACE_RUNS)) {
+            d.of(PS_RACE_RUNS, u).forEach((k, v) -> popularity.merge(part(k, 0), v, Long::sum));
+        }
+
+        List<Map.Entry<String, Long>> popular = popularity.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .limit(5).toList();
+        if (!popular.isEmpty()) {
+            List<Row> rows = new ArrayList<>();
+            for (Map.Entry<String, Long> e : popular) {
+                rows.add(new Row(plainName(e.getKey()), f.number(e.getValue()), (double) e.getValue() / popular.get(0).getValue()));
+            }
+            slides.add(Slide.text("plugin", "🎮", t("popular.kicker"), plainName(popular.get(0).getKey()),
+                    t("popular.caption"), rows));
+        }
+
+        List<Row> champions = new ArrayList<>();
+        winsByPlugin.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
+            entry.getValue().entrySet().stream().filter(e -> e.getValue() > 0)
+                    .max(Map.Entry.<String, Long>comparingByValue().thenComparing(Map.Entry.comparingByKey()))
+                    .ifPresent(best -> champions.add(new Row(plainName(entry.getKey()),
+                            d.name(best.getKey()) + " (" + f.number(best.getValue()) + ")")));
+        });
+        if (!champions.isEmpty()) {
+            List<Row> shown = champions.size() > 7 ? champions.subList(0, 7) : champions;
+            slides.add(Slide.text("plugin", "🏆", t("champions.kicker"), shown.get(0).value().replaceAll(" \\(.*", ""),
+                    t("champions.caption"), shown));
+        }
+
+        // fastest times on the most driven tracks: track -> runs, best time and holder
+        Map<String, Long> runsPerTrack = new HashMap<>();
+        Map<String, Long> bestTime = new HashMap<>();
+        Map<String, String> holder = new HashMap<>();
+        for (String u : d.players(PS_RACE_RUNS)) {
+            d.of(PS_RACE_RUNS, u).forEach((k, v) -> runsPerTrack.merge(k, v, Long::sum));
+        }
+        for (String u : d.players(PS_RACE_BEST)) {
+            d.of(PS_RACE_BEST, u).forEach((k, v) -> {
+                Long current = bestTime.get(k);
+                if (current == null || v < current) {
+                    bestTime.put(k, v);
+                    holder.put(k, u);
+                }
+            });
+        }
+        List<Row> times = new ArrayList<>();
+        runsPerTrack.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .filter(e -> bestTime.containsKey(e.getKey()))
+                .limit(5)
+                .forEach(e -> times.add(new Row(f.pretty(part(e.getKey(), 2)),
+                        f.raceTime(bestTime.get(e.getKey())) + " - " + d.name(holder.get(e.getKey())))));
+        if (!times.isEmpty()) {
+            String firstKey = runsPerTrack.entrySet().stream()
+                    .filter(e -> bestTime.containsKey(e.getKey()))
+                    .max(Map.Entry.<String, Long>comparingByValue().thenComparing(Map.Entry.comparingByKey())).get().getKey();
+            slides.add(Slide.text("plugin", "🏁", t("fastest.kicker"), f.raceTime(bestTime.get(firstKey)),
+                    f.pretty(part(firstKey, 2)) + " - " + d.name(holder.get(firstKey)), times));
+        }
+    }
+
 
     // ----------------------------------------------------------------------------------
     // Helpers
