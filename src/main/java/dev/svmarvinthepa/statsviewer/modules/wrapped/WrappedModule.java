@@ -35,6 +35,7 @@ public class WrappedModule implements StatsModule {
         }
 
         WrappedService service = new WrappedService(plugin, repository);
+        service.saveDefaultLanguages();
 
         PluginCommand command = plugin.getCommand("wrapped");
         if (command != null) {

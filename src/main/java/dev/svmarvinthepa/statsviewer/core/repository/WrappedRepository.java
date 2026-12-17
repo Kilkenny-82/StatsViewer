@@ -99,6 +99,62 @@ public class WrappedRepository {
         }
     }
 
+    /** Receives the rows of a query with several key columns: (player, key1, key2..., value). */
+    @FunctionalInterface
+    public interface KeyedSink {
+        void row(String player, String[] keys, long value);
+    }
+
+    /**
+     * Like {@link #query}, but the first column is the player, the last column the value and
+     * every column in between a key (null keys become "unknown").
+     */
+    public void queryKeyed(String sql, Map<String, Object> named, KeyedSink sink) throws SQLException {
+        List<Object> values = new ArrayList<>();
+        Matcher m = NAMED.matcher(sql);
+        while (m.find()) values.add(named.get(m.group(1)));
+        String prepared = NAMED.matcher(sql).replaceAll("?");
+
+        try (Connection c = databaseManager.getDatabase().getConnection();
+             PreparedStatement ps = c.prepareStatement(prepared)) {
+
+            for (int i = 0; i < values.size(); i++) {
+                Object v = values.get(i);
+                if (v instanceof Integer n) ps.setInt(i + 1, n);
+                else ps.setString(i + 1, String.valueOf(v));
+            }
+
+            try (ResultSet rs = ps.executeQuery()) {
+                int columns = rs.getMetaData().getColumnCount();
+                while (rs.next()) {
+                    String player = rs.getString(1);
+                    if (player == null) continue;
+                    String[] keys = new String[columns - 2];
+                    for (int i = 0; i < keys.length; i++) {
+                        String key = rs.getString(i + 2);
+                        keys[i] = key == null ? "unknown" : key;
+                    }
+                    sink.row(player, keys, rs.getLong(columns));
+                }
+            }
+        }
+    }
+
+    /** (plugin, key, aggregate, unit, labels) of every registered plugin stat. */
+    public List<String[]> readStatMeta() throws SQLException {
+        List<String[]> list = new ArrayList<>();
+        try (Connection c = databaseManager.getDatabase().getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT plugin, stat_key, aggregate, unit, labels FROM plugin_stat_meta");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(new String[]{rs.getString(1), rs.getString(2), rs.getString(3),
+                        rs.getString(4), rs.getString(5)});
+            }
+        }
+        return list;
+    }
+
     /** The token of an owner (a player UUID or {@link #SERVER_OWNER}) for a year; made when missing. */
     public synchronized String tokenFor(String owner, int year) throws SQLException {
         try (Connection c = databaseManager.getDatabase().getConnection()) {

@@ -41,6 +41,21 @@ public final class WrappedLoader {
             }
         }
 
+        // Statistics that other plugins handed in (see PluginStatsAPI); tables may not exist.
+        for (WrappedQueries.Query query : WrappedQueries.PLUGIN) {
+            try {
+                repository.queryKeyed(query.sql(), named,
+                        (uuid, keys, value) -> data.put(query.metric(), uuid, String.join("|", keys), value));
+            } catch (Exception e) {
+                DebugLogger.debug("Wrapped: skipped " + query.metric() + ": " + e.getMessage());
+            }
+        }
+        try {
+            for (String[] m : repository.readStatMeta()) data.putStatMeta(m[0], m[1], m[2], m[3], m[4]);
+        } catch (Exception e) {
+            DebugLogger.debug("Wrapped: no plugin stat meta: " + e.getMessage());
+        }
+
         // All kinds of distance in one total (falling is not travelling).
         data.derive(WrappedMetrics.MC_CUSTOM, WrappedMetrics.TRAVEL,
                 key -> key.endsWith("_one_cm") && !key.equals("fall_one_cm"));

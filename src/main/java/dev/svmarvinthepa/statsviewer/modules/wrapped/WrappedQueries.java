@@ -165,4 +165,32 @@ public final class WrappedQueries {
             q(CLIENT_MODS, "SELECT player_uuid, COALESCE(mod_id, 'unknown'), SUM(COALESCE(active_seconds, 0)) FROM player_client_components"
                     + " WHERE started_at >= :from AND started_at < :to GROUP BY player_uuid, mod_id")
     );
+
+    /** Queries with several key columns (plugin, gametype, ...): see PluginStatsAPI. */
+    public static final List<Query> PLUGIN = List.of(
+            q(PS_RACE_RUNS, "SELECT player_uuid, plugin, gametype, track, COUNT(*) FROM plugin_races WHERE"
+                    + RANGE_TS + "GROUP BY player_uuid, plugin, gametype, track"),
+            q(PS_RACE_FINISHED, "SELECT player_uuid, plugin, gametype, track, COUNT(*) FROM plugin_races WHERE finished = 1 AND"
+                    + RANGE_TS + "GROUP BY player_uuid, plugin, gametype, track"),
+            q(PS_RACE_BEST, "SELECT player_uuid, plugin, gametype, track, MIN(time_ms) FROM plugin_races WHERE finished = 1 AND time_ms > 0 AND"
+                    + RANGE_TS + "GROUP BY player_uuid, plugin, gametype, track"),
+            q(PS_MATCHES, "SELECT player_uuid, plugin, gametype, COUNT(*) FROM plugin_matches WHERE"
+                    + RANGE_TS + "GROUP BY player_uuid, plugin, gametype"),
+            q(PS_WINS, "SELECT player_uuid, plugin, gametype, COUNT(*) FROM plugin_matches WHERE result = 'WIN' AND"
+                    + RANGE_TS + "GROUP BY player_uuid, plugin, gametype"),
+            q(PS_LOSSES, "SELECT player_uuid, plugin, gametype, COUNT(*) FROM plugin_matches WHERE result = 'LOSS' AND"
+                    + RANGE_TS + "GROUP BY player_uuid, plugin, gametype"),
+            q(PS_ARENA, "SELECT player_uuid, plugin, gametype, COALESCE(arena, 'unknown'), COUNT(*) FROM plugin_matches WHERE"
+                    + RANGE_TS + "GROUP BY player_uuid, plugin, gametype, arena"),
+            q(PS_VALUE_SUM, valueSql("SUM", "(m.aggregate IS NULL OR m.aggregate = 'SUM')")),
+            q(PS_VALUE_MAX, valueSql("MAX", "m.aggregate = 'MAX'")),
+            q(PS_VALUE_MIN, valueSql("MIN", "m.aggregate = 'MIN'"))
+    );
+
+    private static String valueSql(String function, String aggregateCondition) {
+        return "SELECT v.player_uuid, v.plugin, v.gametype, v.stat_key, " + function + "(v.value)"
+                + " FROM plugin_values v LEFT JOIN plugin_stat_meta m ON m.plugin = v.plugin AND m.stat_key = v.stat_key"
+                + " WHERE v.kind = 'EVENT' AND v.timestamp >= :from AND v.timestamp < :to AND " + aggregateCondition
+                + " GROUP BY v.player_uuid, v.plugin, v.gametype, v.stat_key";
+    }
 }

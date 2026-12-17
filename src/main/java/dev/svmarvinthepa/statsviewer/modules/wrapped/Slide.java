@@ -39,10 +39,4 @@ public record Slide(
     public static Slide text(String theme, String icon, String kicker, String big, String caption, List<Row> rows) {
         return new Slide(theme, icon, kicker, big, null, "", caption, rows);
     }
-
-    /** A slide whose headline is a number with an optional unit text ("sessies"). */
-    public static Slide number(String theme, String icon, String kicker, long value, String suffix,
-                               String caption, List<Row> rows) {
-        return new Slide(theme, icon, kicker, Fmt.number(value) + suffix, value, suffix, caption, rows);
-    }
 }
